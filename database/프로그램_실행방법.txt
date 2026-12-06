@@ -1,0 +1,47 @@
+스마트 차량 공유 및 추천 시스템 실행 안내서
+
+1. 개발 환경
+- Oracle Database XE
+- Oracle SQL Developer
+- IntelliJ IDEA
+- Java JDK 21
+- JDBC (ojdbc8.jar)
+
+2. 데이터베이스 설정
+- 서비스 이름: XEPDB1
+- 호스트: localhost
+- 포트: 1521
+- 사용자 이름: CARSHARE
+- 비밀번호: 1234
+
+3. SQL 파일 실행 순서 (신규 설치 기준)
+- 01_create_user.sql (SYSTEM 계정, XEPDB1 접속)
+- 02_create_table.sql
+- 03_sample_data.sql
+- 04_procedures.sql
+- 05_triggers.sql
+- 07_add_sequences.sql
+
+02번 이후에는 CARSHARE 계정으로 실행한다.
+06_total_test.sql은 데이터베이스 기능 검증용 파일이다.
+
+기존 데이터베이스가 구축되어 있는 경우 사용자 생성 및 테이블 생성 파일을 다시 실행하지 않도록 주의한다. 추가 시퀀스도 존재 여부를 확인한 후 생성한다.
+
+4. 프로그램 실행 방법
+- IntelliJ에서 SmartCarSharing 프로젝트 열기
+- Project SDK를 JDK 21로 설정
+- lib 폴더의 ojdbc8.jar 라이브러리 연결 확인
+- DBConnection.java의 데이터베이스 접속 정보 확인
+- LoginFrame.java 실행
+
+5. 테스트 계정
+- 일반회원: M001 / user1234
+- 관리자: ADMIN01 / admin1234
+
+6. 추가 작업 사항
+- Java Swing 기반 GUI 구현
+- JDBC 데이터베이스 연동
+- 저장 프로시저 및 연쇄 트리거 연동
+- 대여, 결제, 정비 번호 자동 생성을 위한 시퀀스 추가
+- 실제 이용 시간 기준 요금 계산 및 모의 결제 구현
+- 전체 기능 테스트 및 오류 수정

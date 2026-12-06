@@ -1,0 +1,327 @@
+
+-- =========================================
+-- 02. CARSHARE 테이블 생성
+-- 총 8개 테이블 + 1개 시퀀스
+-- =========================================
+
+
+-- =========================================
+-- 1. 회원 테이블
+-- =========================================
+
+CREATE TABLE MEMBERS (
+    MEMBER_ID       VARCHAR2(30) NOT NULL,
+    PASSWORD_HASH   VARCHAR2(255) NOT NULL,
+    NAME            VARCHAR2(50) NOT NULL,
+    PHONE           VARCHAR2(20) NOT NULL,
+    EMAIL           VARCHAR2(100) NOT NULL,
+    LICENSE_NUMBER  VARCHAR2(50),
+    JOIN_DATE       DATE DEFAULT SYSDATE NOT NULL,
+    MEMBER_TYPE     VARCHAR2(10) DEFAULT 'USER' NOT NULL,
+
+    CONSTRAINT PK_MEMBERS
+        PRIMARY KEY (MEMBER_ID),
+
+    CONSTRAINT UQ_MEMBERS_EMAIL
+        UNIQUE (EMAIL),
+
+    CONSTRAINT UQ_MEMBERS_LICENSE
+        UNIQUE (LICENSE_NUMBER),
+
+    CONSTRAINT CK_MEMBERS_ROLE
+        CHECK (MEMBER_TYPE IN ('USER', 'ADMIN')),
+
+    CONSTRAINT CK_MEMBERS_LICENSE
+        CHECK (
+            MEMBER_TYPE = 'ADMIN'
+            OR LICENSE_NUMBER IS NOT NULL
+        )
+);
+
+
+-- =========================================
+-- 2. 지역 테이블
+-- =========================================
+
+CREATE TABLE REGIONS (
+    REGION_ID    VARCHAR2(20) NOT NULL,
+    REGION_NAME  VARCHAR2(50) NOT NULL,
+
+    CONSTRAINT PK_REGIONS
+        PRIMARY KEY (REGION_ID),
+
+    CONSTRAINT UQ_REGIONS_NAME
+        UNIQUE (REGION_NAME)
+);
+
+
+-- =========================================
+-- 3. 차량 테이블
+-- =========================================
+
+CREATE TABLE VEHICLES (
+    VEHICLE_ID       VARCHAR2(30) NOT NULL,
+    REGION_ID        VARCHAR2(20) NOT NULL,
+    VEHICLE_NUMBER   VARCHAR2(20) NOT NULL,
+    VEHICLE_TYPE     VARCHAR2(30) NOT NULL,
+    MANUFACTURER     VARCHAR2(30) NOT NULL,
+    MODEL_YEAR       NUMBER(4) NOT NULL,
+    FUEL_TYPE        VARCHAR2(20) NOT NULL,
+    SEAT_CAPACITY    NUMBER(2) NOT NULL,
+    HOURLY_RATE      NUMBER(10,2) NOT NULL,
+    VEHICLE_STATUS   VARCHAR2(20)
+                     DEFAULT 'AVAILABLE' NOT NULL,
+
+    CONSTRAINT PK_VEHICLES
+        PRIMARY KEY (VEHICLE_ID),
+
+    CONSTRAINT FK_VEHICLES_REGION
+        FOREIGN KEY (REGION_ID)
+        REFERENCES REGIONS(REGION_ID),
+
+    CONSTRAINT UQ_VEHICLES_NUMBER
+        UNIQUE (VEHICLE_NUMBER),
+
+    CONSTRAINT CK_VEHICLES_SEATS
+        CHECK (SEAT_CAPACITY > 0),
+
+    CONSTRAINT CK_VEHICLES_RATE
+        CHECK (HOURLY_RATE >= 0),
+
+    CONSTRAINT CK_VEHICLES_YEAR
+        CHECK (MODEL_YEAR BETWEEN 1900 AND 2100),
+
+    CONSTRAINT CK_VEHICLES_STATUS
+        CHECK (
+            VEHICLE_STATUS IN ('AVAILABLE', 'MAINTENANCE')
+        )
+);
+
+
+-- =========================================
+-- 4. 예약 테이블
+-- =========================================
+
+CREATE TABLE RESERVATIONS (
+    RESERVATION_ID       VARCHAR2(30) NOT NULL,
+    MEMBER_ID            VARCHAR2(30) NOT NULL,
+    VEHICLE_ID           VARCHAR2(30) NOT NULL,
+    RESERVATION_DATE     DATE DEFAULT SYSDATE NOT NULL,
+    START_TIME           DATE NOT NULL,
+    END_TIME             DATE NOT NULL,
+    RESERVATION_STATUS   VARCHAR2(20)
+                         DEFAULT 'RESERVED' NOT NULL,
+    EXPECTED_FEE         NUMBER(12,2) NOT NULL,
+
+    CONSTRAINT PK_RESERVATIONS
+        PRIMARY KEY (RESERVATION_ID),
+
+    CONSTRAINT FK_RESERVATIONS_MEMBER
+        FOREIGN KEY (MEMBER_ID)
+        REFERENCES MEMBERS(MEMBER_ID),
+
+    CONSTRAINT FK_RESERVATIONS_VEHICLE
+        FOREIGN KEY (VEHICLE_ID)
+        REFERENCES VEHICLES(VEHICLE_ID),
+
+    CONSTRAINT CK_RESERVATIONS_TIME
+        CHECK (START_TIME < END_TIME),
+
+    CONSTRAINT CK_RESERVATIONS_FEE
+        CHECK (EXPECTED_FEE >= 0),
+
+    CONSTRAINT CK_RESERVATIONS_STATUS
+        CHECK (
+            RESERVATION_STATUS IN (
+                'RESERVED',
+                'CANCELLED',
+                'COMPLETED'
+            )
+        )
+);
+
+
+-- =========================================
+-- 5. 대여 테이블
+-- =========================================
+
+CREATE TABLE RENTALS (
+    RENTAL_ID       VARCHAR2(30) NOT NULL,
+    RESERVATION_ID  VARCHAR2(30) NOT NULL,
+    RENTAL_START    DATE DEFAULT SYSDATE NOT NULL,
+    ACTUAL_RETURN   DATE,
+    DISTANCE_KM     NUMBER(10,2),
+    RENTAL_STATUS   VARCHAR2(20)
+                    DEFAULT 'IN_PROGRESS' NOT NULL,
+
+    CONSTRAINT PK_RENTALS
+        PRIMARY KEY (RENTAL_ID),
+
+    CONSTRAINT FK_RENTALS_RESERVATION
+        FOREIGN KEY (RESERVATION_ID)
+        REFERENCES RESERVATIONS(RESERVATION_ID),
+
+    CONSTRAINT UQ_RENTALS_RESERVATION
+        UNIQUE (RESERVATION_ID),
+
+    CONSTRAINT CK_RENTALS_DISTANCE
+        CHECK (DISTANCE_KM >= 0),
+
+    CONSTRAINT CK_RENTALS_RETURN_TIME
+        CHECK (
+            ACTUAL_RETURN IS NULL
+            OR ACTUAL_RETURN >= RENTAL_START
+        ),
+
+    CONSTRAINT CK_RENTALS_STATUS
+        CHECK (
+            RENTAL_STATUS IN (
+                'IN_PROGRESS',
+                'RETURNED'
+            )
+        ),
+
+    CONSTRAINT CK_RENTALS_RETURNED
+        CHECK (
+            RENTAL_STATUS <> 'RETURNED'
+            OR (
+                ACTUAL_RETURN IS NOT NULL
+                AND DISTANCE_KM IS NOT NULL
+            )
+        )
+);
+
+
+-- =========================================
+-- 6. 결제 테이블
+-- =========================================
+
+CREATE TABLE PAYMENTS (
+    PAYMENT_ID       VARCHAR2(30) NOT NULL,
+    RENTAL_ID        VARCHAR2(30) NOT NULL,
+    PAYMENT_AMOUNT   NUMBER(12,2) NOT NULL,
+    PAYMENT_METHOD   VARCHAR2(20) NOT NULL,
+    PAYMENT_DATE     DATE DEFAULT SYSDATE NOT NULL,
+    PAYMENT_STATUS   VARCHAR2(20)
+                     DEFAULT 'PENDING' NOT NULL,
+
+    CONSTRAINT PK_PAYMENTS
+        PRIMARY KEY (PAYMENT_ID),
+
+    CONSTRAINT FK_PAYMENTS_RENTAL
+        FOREIGN KEY (RENTAL_ID)
+        REFERENCES RENTALS(RENTAL_ID),
+
+    CONSTRAINT UQ_PAYMENTS_RENTAL
+        UNIQUE (RENTAL_ID),
+
+    CONSTRAINT CK_PAYMENTS_AMOUNT
+        CHECK (PAYMENT_AMOUNT >= 0),
+
+    CONSTRAINT CK_PAYMENTS_METHOD
+        CHECK (
+            PAYMENT_METHOD IN (
+                'CARD',
+                'BANK_TRANSFER'
+            )
+        ),
+
+    CONSTRAINT CK_PAYMENTS_STATUS
+        CHECK (
+            PAYMENT_STATUS IN (
+                'PENDING',
+                'COMPLETED',
+                'FAILED'
+            )
+        )
+);
+
+
+-- =========================================
+-- 7. 정비기록 테이블
+-- =========================================
+
+CREATE TABLE MAINTENANCE_RECORDS (
+    MAINTENANCE_ID       VARCHAR2(30) NOT NULL,
+    VEHICLE_ID           VARCHAR2(30) NOT NULL,
+    MAINTENANCE_REASON   VARCHAR2(500) NOT NULL,
+    START_DATE           DATE DEFAULT SYSDATE NOT NULL,
+    COMPLETION_DATE      DATE,
+    MAINTENANCE_STATUS   VARCHAR2(20)
+                         DEFAULT 'IN_PROGRESS' NOT NULL,
+
+    CONSTRAINT PK_MAINTENANCE_RECORDS
+        PRIMARY KEY (MAINTENANCE_ID),
+
+    CONSTRAINT FK_MAINTENANCE_VEHICLE
+        FOREIGN KEY (VEHICLE_ID)
+        REFERENCES VEHICLES(VEHICLE_ID),
+
+    CONSTRAINT CK_MAINTENANCE_TIME
+        CHECK (
+            COMPLETION_DATE IS NULL
+            OR COMPLETION_DATE >= START_DATE
+        ),
+
+    CONSTRAINT CK_MAINTENANCE_STATUS
+        CHECK (
+            MAINTENANCE_STATUS IN (
+                'IN_PROGRESS',
+                'COMPLETED'
+            )
+        ),
+
+    CONSTRAINT CK_MAINTENANCE_COMPLETED
+        CHECK (
+            MAINTENANCE_STATUS <> 'COMPLETED'
+            OR COMPLETION_DATE IS NOT NULL
+        )
+);
+
+
+-- =========================================
+-- 8. 차량 상태 변경 이력 테이블
+-- =========================================
+
+CREATE TABLE VEHICLE_STATUS_HISTORY (
+    HISTORY_ID      NUMBER NOT NULL,
+    VEHICLE_ID      VARCHAR2(30) NOT NULL,
+    OLD_STATUS      VARCHAR2(20),
+    NEW_STATUS      VARCHAR2(20) NOT NULL,
+    CHANGED_AT      DATE DEFAULT SYSDATE NOT NULL,
+    CHANGE_REASON   VARCHAR2(200),
+
+    CONSTRAINT PK_VEHICLE_STATUS_HISTORY
+        PRIMARY KEY (HISTORY_ID),
+
+    CONSTRAINT FK_STATUS_HISTORY_VEHICLE
+        FOREIGN KEY (VEHICLE_ID)
+        REFERENCES VEHICLES(VEHICLE_ID),
+
+    CONSTRAINT CK_HISTORY_OLD_STATUS
+        CHECK (
+            OLD_STATUS IS NULL
+            OR OLD_STATUS IN (
+                'AVAILABLE',
+                'MAINTENANCE'
+            )
+        ),
+
+    CONSTRAINT CK_HISTORY_NEW_STATUS
+        CHECK (
+            NEW_STATUS IN (
+                'AVAILABLE',
+                'MAINTENANCE'
+            )
+        )
+);
+
+
+-- =========================================
+-- 9. 차량 상태 변경 이력 시퀀스
+-- =========================================
+
+CREATE SEQUENCE SEQ_STATUS_HISTORY
+START WITH 1
+INCREMENT BY 1
+NOCACHE;
